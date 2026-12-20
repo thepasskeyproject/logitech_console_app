@@ -8,8 +8,9 @@ dial behind it. To move or add a key, edit the page layouts in
 `plugin/ConsoleWorkflowsPlugin/src/Keys/KeyRegistry.cs` and reload the plugin.
 
 Pages: **Home**, **Sessions**, **Push**, **Write** (with **Templates**) and **Demo**. On every page,
-key 1 is the SDK's own back arrow, so each page has 8 keys (2–9). On every page except Home, key 9
-is ⌂ Home. While the folder is open it follows the app in front:
+key 1 is the SDK's own back arrow, so each page has 8 keys (2–9). The arrow closes the whole folder
+from any page and doesn't go back one level. To move within the folder, use ⌂ Home (key 9 on every page
+except Home) or ◀ Write on Templates. While the folder is open it follows the app in front:
 
 | App in front | Page |
 |---|---|

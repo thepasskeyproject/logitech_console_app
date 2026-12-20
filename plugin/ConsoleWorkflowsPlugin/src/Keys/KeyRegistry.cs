@@ -33,7 +33,8 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
         public Key Get(String id) => id != null && this._keys.TryGetValue(id, out var k) ? k : null;
 
         // Page layouts, left to right, top to bottom. The SDK puts its own back arrow on key 1 of every
-        // folder page (seen on the device 2026-12-19), so a page has 8 keys: 2-9. Every page but Home
+        // folder page (seen on the device 2026-12-19); it closes the whole folder, from any page. So a
+        // page has 8 keys: 2-9. Every page but Home
         // ends with Home on key 9. Tokens:
         //   key:<id>   a shared key      nav:<page>  go to a page      blank  an empty dark key
         public const Int32 SlotsPerPage = 8;
