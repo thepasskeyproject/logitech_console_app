@@ -108,3 +108,8 @@ settings backup.
 4. Rebuild or reload the plugin. The action appears as "Run: <label>" under Actions in Options+.
 
 A script can set the key's one-word failure reason by printing `REASON: <word>`.
+
+## Profiles
+
+Options+ profile exports (`.lp5`) live in `profiles/`. Each one is scrub-checked with
+`tools/check-profile.ps1` before it is committed. See `profiles/README.md`.

@@ -7,3 +7,4 @@
 # (no CRLF/LF conversion), or the plugin will correctly refuse to run them.
 actions/*.ps1 -text
 actions/*.sh  -text
+*.lp5 binary

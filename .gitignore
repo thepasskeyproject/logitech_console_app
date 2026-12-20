@@ -18,3 +18,8 @@ status/
 
 # The original handoff names internal projects; keep it local.
 MX-Creative-Console-Handoff.md
+
+# Raw Options+ exports land here first; only scrub-checked copies go in profiles/.
+profiles/inbox/
+# Extra scrub terms for tools/check-profile.ps1 (work names): local only.
+*.local.txt
