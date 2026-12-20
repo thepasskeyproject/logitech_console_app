@@ -7,8 +7,9 @@ onto one key of the default profile. That is the only drag. The plugin draws eve
 dial behind it. To move or add a key, edit the page layouts in
 `plugin/ConsoleWorkflowsPlugin/src/Keys/KeyRegistry.cs` and reload the plugin.
 
-Pages: **Home**, **Sessions**, **Push**, **Write** and **Demo**. On every page, key 9 is Home; on
-Home itself, key 9 is Exit. While the folder is open it follows the app in front:
+Pages: **Home**, **Sessions**, **Push**, **Write** (with **Templates**) and **Demo**. On every page,
+key 1 is the SDK's own back arrow, so each page has 8 keys (2–9). On every page except Home, key 9
+is ⌂ Home. While the folder is open it follows the app in front:
 
 | App in front | Page |
 |---|---|
@@ -19,9 +20,13 @@ Home itself, key 9 is Exit. While the folder is open it follows the app in front
 It switches only when the front app changes, so a page you pick by hand stays put until you
 switch to another app.
 
-Home: 1 GitLab, 2 LLM, 3 Claude needs you, 4 Sessions ▸, 5 Push ▸, 6 Write ▸, 7 Demo ▸,
-8 Logs, 9 Exit. Sessions and Push show one key per session or repo. With more than 8, key 8
-becomes `More ▸`.
+| Page | Keys 2–9 | Dial |
+|---|---|---|
+| Home | GitLab, LLM, Claude needs you, Sessions ▸, Push ▸, Write ▸, Demo ▸, Logs | – |
+| Write | Rewrite, Summarize, Bullets, Word count, Date, Templates ▸, –, ⌂ Home | preset |
+| Templates | SOW, Proposal, Job req, –, –, –, ◀ Write, ⌂ Home | preset |
+| Demo | Presenter, Demo stack, Reset (hold), SSH lab (hold), Stop + clean, Dashboard, Next ▶, ⌂ Home | scrub (also steps back) |
+| Sessions, Push | one key per session or repo (7), ⌂ Home. With more than 7, key 8 becomes `More ▸` | – |
 
 Every key is also available as a single standalone action: **Home keys**, **Write keys**,
 **Demo keys**, the Push and Sessions folders, and the two dial adjustments. Use these if you want

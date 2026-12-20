@@ -5,14 +5,14 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
 
     // The whole Console in one folder: drag this single key onto the default Options+ profile.
     //
-    // Pages: Home, Sessions, Push, Write, Demo (layouts in Keys/KeyRegistry.cs). Key 9 is Home
-    // (or Exit on Home). While the folder is open it follows the app in front: Word/Outlook/OneNote
+    // Pages: Home, Sessions, Push, Write, Demo (layouts in Keys/KeyRegistry.cs). On Home the SDK's
+    // own back arrow (key 1) leaves the folder; on every other page key 9 is Home. While the folder is open it follows the app in front: Word/Outlook/OneNote
     // -> Write, PowerPoint -> Demo, Windows Terminal/VS Code -> Home. It switches only when that app
     // changes, so a page you picked by hand stays until you move to another app.
     // Dial: Write = preset picker, Demo = scrub slides. Long-press keys work here exactly as standalone.
     public class ConsoleFolder : PluginDynamicFolder
     {
-        private const Int32 ListSlots = 8;                      // slot 9 is always Home
+        private const Int32 ListSlots = KeyRegistry.SlotsPerPage - 1;   // the last slot is Home
 
         private static readonly (String Page, String[] Apps)[] Follow =
         {
@@ -97,9 +97,14 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
 
         private void OnPreset() => this.AdjustmentValueChanged("preset");
 
+        // Token kind for the audit log: navigation and key ids as-is, but not session or repo ids.
+        private static String Kind(String token) =>
+            token == null ? "null" : token.StartsWith("session:", StringComparison.Ordinal) ? "session" : token.StartsWith("repo:", StringComparison.Ordinal) ? "repo" : token;
+
         private void Show(String page)
         {
             if (page == this._page) return;
+            AuditLog.Write("console:page", "ok", detail: $"{this._page} -> {page}");
             this._page = page;
             this._offset = 0;
             this.ButtonActionNamesChanged();
@@ -119,7 +124,11 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
 
         private IReadOnlyList<String> Tokens()
         {
-            if (KeyRegistry.Pages.TryGetValue(this._page, out var fixedPage)) return fixedPage;
+            if (KeyRegistry.Pages.TryGetValue(this._page, out var fixedPage))
+            {
+                // "blank" may repeat on a page; command names must be unique, so number them.
+                return fixedPage.Select((t, i) => t == "blank" ? $"blank:{i}" : t).ToList();
+            }
 
             var hub = this.Hub;
             var items = this._page == "sessions"
@@ -147,7 +156,7 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
 
         public override IEnumerable<String> GetEncoderRotateActionNames(DeviceType deviceType) => this._page switch
         {
-            "write" => new[] { this.CreateAdjustmentName("preset") },
+            "write" or "templates" => new[] { this.CreateAdjustmentName("preset") },
             "demo" => new[] { this.CreateAdjustmentName("scrub") },
             _ => Array.Empty<String>(),
         };
@@ -198,6 +207,10 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
         // Long press is the only path that runs a hold-to-confirm key.
         public override Boolean ProcessButtonEvent2(String token, DeviceButtonEvent2 buttonEvent)
         {
+            if (buttonEvent.EventType == DeviceButtonEventType.LongPress)
+            {
+                AuditLog.Write("console:long-press", "ok", detail: $"page={this._page} key={Kind(token)}");
+            }
             if (token != null && token.StartsWith("key:", StringComparison.Ordinal)
                 && this.Keys?.Get(token[4..]) is { HoldToConfirm: true } key
                 && buttonEvent.EventType == DeviceButtonEventType.LongPress
@@ -263,7 +276,8 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
                 "nav:home" => KeyArt.Render(size, KeyArt.Dark, "⌂ Home"),
                 "nav:sessions" => ClaudeSessionsFolder.DrawSummary(hub, size),
                 "nav:push" => PushFolder.DrawSummary(hub, size),
-                "nav:write" => KeyArt.Render(size, KeyArt.Dark, "Write ▸", hub.Write.Preset.Short),
+                "nav:write" => KeyArt.Render(size, KeyArt.Dark, this._page == "templates" ? "◀ Write" : "Write ▸", hub.Write.Preset.Short),
+                "nav:templates" => KeyArt.Render(size, KeyArt.Dark, "Templates ▸", "SOW · prop · req"),
                 "nav:demo" => KeyArt.Render(size, KeyArt.Dark, "Demo ▸"),
                 _ => KeyArt.Render(size, KeyArt.Grey, "?"),
             };

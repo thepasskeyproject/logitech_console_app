@@ -250,17 +250,19 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
             var keys = new KeyRegistry();
             foreach (var (page, slots) in KeyRegistry.Pages)
             {
-                Check($"page {page}: 9 slots", slots.Length == 9);
-                Check($"page {page}: slot 9 is Home/Exit", slots[8] == (page == "home" ? "nav:exit" : "nav:home"));
+                // The SDK's back arrow takes key 1 on every page, leaving 8.
+                Check($"page {page}: exactly {KeyRegistry.SlotsPerPage} keys (no spill onto a 2nd page)", slots.Length == KeyRegistry.SlotsPerPage);
+                if (page != "home") Check($"page {page}: last key is Home", slots[^1] == "nav:home");
                 var missing = slots.Where(t => t.StartsWith("key:") && keys.Get(t[4..]) == null).ToList();
                 Check($"page {page}: every key exists", missing.Count == 0, String.Join(", ", missing));
-                var navs = slots.Where(t => t.StartsWith("nav:") && t != "nav:exit").Select(t => t[4..]);
+                var navs = slots.Where(t => t.StartsWith("nav:")).Select(t => t[4..]);
                 Check($"page {page}: every link goes to a page", navs.All(n => KeyRegistry.Pages.ContainsKey(n) || n is "sessions" or "push"));
             }
             var hold = keys.All.Where(k => k.HoldToConfirm).Select(k => k.Id).OrderBy(x => x).ToArray();
             Check("long press required exactly for reset and scenario", hold.SequenceEqual(new[] { "demo-reset", "scenario-ssh" }), String.Join(",", hold));
-            Check("every shared key is placed on some page",
-                keys.All.All(k => KeyRegistry.Pages.Values.Any(p => p.Contains("key:" + k.Id))));
+            var unplaced = keys.All.Select(k => k.Id)
+                .Where(id => !KeyRegistry.DialOnly.Contains(id) && !KeyRegistry.Pages.Values.Any(p => p.Contains("key:" + id))).ToList();
+            Check("every shared key is on a page (or done by the dial)", unplaced.Count == 0, String.Join(", ", unplaced));
         }
 
         // Phase 3: lab allowlist and lab-target parameters.
