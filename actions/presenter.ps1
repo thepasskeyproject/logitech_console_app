@@ -22,13 +22,45 @@ public static void SetAutoHide(bool on) {
     d.lParam = (IntPtr)(on ? 1 : 2);   // ABS_AUTOHIDE : ABS_ALWAYSONTOP
     SHAppBarMessage(10, ref d);        // ABM_SETSTATE
 }
+public static bool GetAutoHide() {
+    var d = new APPBARDATA();
+    d.cbSize = Marshal.SizeOf(d);
+    return ((long)SHAppBarMessage(4, ref d) & 1) != 0;   // ABM_GETSTATE & ABS_AUTOHIDE
+}
 '@
 
 # Windows' own "Notifications" switch (Settings > System > Notifications).
 $notif = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\PushNotifications'
+
+# The marker is the single record that presenter mode is on (the Console key reads it, so a plugin
+# reload can't lose track). It also holds your settings from before, so "off" restores them
+# instead of forcing notifications on and the taskbar visible.
+$statusDir = Join-Path $env:USERPROFILE 'ConsoleActions\status'
+$marker = Join-Path $statusDir 'presenter.json'
 try {
-    Set-ItemProperty -Path $notif -Name ToastEnabled -Type DWord -Value ([int]($Mode -eq 'off'))
-    [CW.AppBar]::SetAutoHide($Mode -eq 'on')
+    if ($Mode -eq 'on') {
+        if (-not (Test-Path $marker)) {             # already on: keep the original "before" values
+            $before = @{
+                toastEnabled = [int](Get-ItemProperty -Path $notif -Name ToastEnabled -ErrorAction SilentlyContinue).ToastEnabled
+                autoHide     = [CW.AppBar]::GetAutoHide()
+            }
+            if ($null -eq (Get-ItemProperty -Path $notif -Name ToastEnabled -ErrorAction SilentlyContinue)) { $before.toastEnabled = 1 }
+            New-Item -ItemType Directory -Force -Path $statusDir | Out-Null
+            ($before | ConvertTo-Json -Compress) | Set-Content -Path $marker -Encoding ascii
+        }
+        Set-ItemProperty -Path $notif -Name ToastEnabled -Type DWord -Value 0
+        [CW.AppBar]::SetAutoHide($true)
+    } else {
+        $toast = 1; $hide = $false
+        if (Test-Path $marker) {
+            $saved = Get-Content $marker -Raw | ConvertFrom-Json
+            if ($saved.toastEnabled -in 0, 1) { $toast = [int]$saved.toastEnabled }
+            $hide = [bool]$saved.autoHide
+        }
+        Set-ItemProperty -Path $notif -Name ToastEnabled -Type DWord -Value $toast
+        [CW.AppBar]::SetAutoHide($hide)
+        Remove-Item $marker -ErrorAction SilentlyContinue
+    }
     if ($Display -ne 'none') {
         Start-Process -FilePath "$env:WINDIR\System32\DisplaySwitch.exe" -ArgumentList "/$Display" -Wait
     }

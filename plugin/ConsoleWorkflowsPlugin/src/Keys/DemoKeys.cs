@@ -81,10 +81,13 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
     }
 
     // Presenter mode toggle: runs presenter-on / presenter-off from the manifest.
+    // On/off is read from the marker presenter.ps1 keeps (status\presenter.json), not held in memory,
+    // so a plugin reload, a Windows restart or running the script by hand can't put the key out of step.
     internal sealed class PresenterKey : Key
     {
-        private Boolean _on;
         private Boolean _running;
+
+        private static Boolean IsOn => System.IO.File.Exists(System.IO.Path.Combine(Paths.Root, "status", "presenter.json"));
 
         public PresenterKey() : base("demo.presenter", "Presenter") { }
 
@@ -95,9 +98,8 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
             this.Redraw();
             try
             {
-                var r = await hub.Runner.RunAsync(this._on ? "presenter-off" : "presenter-on");
-                if (r.Ok) this._on = !this._on;
-                else this.Flash(KeyArt.Red, "✗ " + r.Reason, 8);
+                var r = await hub.Runner.RunAsync(IsOn ? "presenter-off" : "presenter-on");
+                if (!r.Ok) this.Flash(KeyArt.Red, "✗ " + r.Reason, 8);
             }
             finally
             {
@@ -110,7 +112,7 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
         {
             if (this._running) return KeyArt.Render(size, KeyArt.Dark, this.Title, "…");
             if (this.TryDrawFlash(size, out var img)) return img;
-            return this._on ? KeyArt.Render(size, KeyArt.Green, this.Title, "on") : KeyArt.Render(size, KeyArt.Dark, this.Title, "off");
+            return IsOn ? KeyArt.Render(size, KeyArt.Green, this.Title, "on") : KeyArt.Render(size, KeyArt.Dark, this.Title, "off");
         }
     }
 

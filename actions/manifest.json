@@ -53,7 +53,7 @@
                         "label":  "Presenter on",
                         "script":  "presenter.ps1",
                         "runner":  "powershell",
-                        "sha256":  "340ac569017be32af59011ea58a8f3a47a8a111044454f72ee49b6b37b4ce94e",
+                        "sha256":  "8e585af0bd00d37caf0804983b90773c35fe9002b7ec68d520c3a512c216f6fa",
                         "args":  [
                                      "on",
                                      "none"
@@ -65,7 +65,7 @@
                         "label":  "Presenter off",
                         "script":  "presenter.ps1",
                         "runner":  "powershell",
-                        "sha256":  "340ac569017be32af59011ea58a8f3a47a8a111044454f72ee49b6b37b4ce94e",
+                        "sha256":  "8e585af0bd00d37caf0804983b90773c35fe9002b7ec68d520c3a512c216f6fa",
                         "args":  [
                                      "off",
                                      "none"
