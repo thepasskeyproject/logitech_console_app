@@ -44,7 +44,20 @@ brief, Ollama model picker) are planned for Phase 1b and Phase 2.
 The Ollama model picker must not load a model that would evict one another local-model Claude session
 or service is using. Large models can't share the GPU, so the picker will warn first.
 
-## Push screen (Phase 1b): consistent with how you work in WSL
+## Push screen (Phase 1b, built): consistent with how you work in WSL
+
+One key per GitLab repo: the label, the branch, then `synced` (green), `N changed` (amber), `↑N` (blue),
+`↓N` or `↑N↓N` (red) or `no upstream` (dark). With the VPN down, every key is grey and nothing runs.
+A press shows `…` and then ✓ or ✗ with a reason (`VPN`, `ssh key`, `secret?`, `conflict`, `behind`,
+`rejected`, `no upstream`). Dialpad buttons: **Push: refresh all** (fetch now) and
+**Push: open last log**.
+
+Repos come from `ConsoleActions\config\repos.local.json`: explicit `repos` entries plus an optional
+`discoverRoot`. Discovery scans one level deep and keeps only repos whose `origin` is the GitLab host.
+It skips worktrees and symlinks.
+
+SSH never prompts. A push uses the agent at `~/.ssh/console-agent.sock` if one holds the GitLab key;
+otherwise the key shows `ssh key` and nothing runs.
 
 - Default mode is **`push-only`**: it pushes commits you or your merge script already made. Under the
   convention of the main repos, Claude commits locally and you push from your own terminal. The console key

@@ -74,6 +74,29 @@ and drag keys onto your pages (see `docs/layout.md`).
 - **Work details stay local.** GitLab host, repo names and lab hosts live only in `*.local.json`
   (gitignored).
 
+## Data locality
+
+Everything the console knows stays on this machine:
+
+| Data | Where it lives | Leaves the machine? |
+|---|---|---|
+| Session state (repo, worktree, branch, state word) | `ConsoleActions\status\sessions\` | No |
+| Repo status and push results | plugin memory, `ConsoleActions\logs\` | No |
+| Audit log and full script output | `ConsoleActions\logs\` | No |
+| Config (GitLab host, repo list) | `ConsoleActions\config\*.local.json` | No (gitignored) |
+| Logi plugin log | `%LOCALAPPDATA%\Logi\LogiPluginService\Logs\plugin_logs\` | Fixed text and exception **types** only; no repo names, paths or output |
+
+The only network traffic:
+
+- git to the configured GitLab host. `repos.sh` refuses any repo whose fetch or push URL points
+  elsewhere.
+- Ollama on loopback. Any other URL is ignored.
+
+A test (`tests`, "no network use outside Probes.cs…") fails if plugin code gains any other network API
+or non-loopback URL. The plugin never uses the SDK's cloud-backed plugin settings. Logi Plugin Service
+telemetry is off (`EnableTelemetryOptionsPlus=False`). In Options+, also turn off analytics and
+settings backup.
+
 ## Adding an action
 
 1. Put the script in `actions/` (`.ps1` for powershell, `.sh` for wsl-bash).

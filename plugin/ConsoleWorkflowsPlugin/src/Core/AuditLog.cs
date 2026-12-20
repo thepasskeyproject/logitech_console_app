@@ -33,7 +33,7 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
             catch (Exception ex)
             {
                 // Never let logging take down a key, but make the failure visible in the plugin log.
-                PluginLog.Error(ex, $"Audit log write failed for {action}");
+                PluginLog.Error($"Audit log write failed: {ex.GetType().Name}");
             }
         }
 

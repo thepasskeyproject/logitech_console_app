@@ -64,7 +64,7 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
             catch (Exception ex)
             {
                 cfg.Error = "console.local.json unreadable";
-                PluginLog.Warning(ex, "Could not read console.local.json");
+                PluginLog.Warning($"Could not read console.local.json: {ex.GetType().Name}");
             }
             return cfg;
         }

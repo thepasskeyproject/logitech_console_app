@@ -47,7 +47,7 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
             catch (Exception ex)
             {
                 // async void: an escaped exception would take down the plugin host.
-                PluginLog.Error(ex, $"Run action {actionParameter} failed");
+                PluginLog.Error($"Run action failed: {ex.GetType().Name}");
                 r = new ScriptRunner.RunResult(false, null, "error");
             }
             this._result[actionParameter] = r.Ok ? (KeyArt.Green, "✓") : (KeyArt.Red, "✗ " + KeyArt.Fit(r.Reason, 10));

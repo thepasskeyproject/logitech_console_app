@@ -30,8 +30,8 @@
             }
             catch (Exception ex)
             {
-                PluginLog.Error(ex, "Plugin load failed");
-                this.OnPluginStatusChanged(Loupedeck.PluginStatus.Error, $"Console Workflows failed to start: {ex.Message}");
+                PluginLog.Error($"Plugin load failed: {ex.GetType().Name}");
+                this.OnPluginStatusChanged(Loupedeck.PluginStatus.Error, $"Console Workflows failed to start ({ex.GetType().Name}); see {Paths.Root}");
             }
         }
 

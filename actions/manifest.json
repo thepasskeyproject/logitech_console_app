@@ -4,12 +4,49 @@
                         "id":  "selftest",
                         "label":  "Self-test",
                         "script":  "selftest.ps1",
-                        "timeoutSeconds":  30,
-                        "sha256":  "eb14429e0daef3fda2041d6b2dd6cc8300b16ab8e08a286f49d4672274cc3bf7",
                         "runner":  "powershell",
+                        "sha256":  "eb14429e0daef3fda2041d6b2dd6cc8300b16ab8e08a286f49d4672274cc3bf7",
                         "args":  [
 
-                                 ]
+                                 ],
+                        "timeoutSeconds":  30
+                    },
+                    {
+                        "id":  "repo-status",
+                        "label":  "Repo status",
+                        "script":  "repos.sh",
+                        "runner":  "wsl-bash",
+                        "sha256":  "357706fa71e1edf9114d7c8bef6d01c6da3aeca83c1034c1cffa12e7ce2cc289",
+                        "args":  [
+                                     "status"
+                                 ],
+                        "timeoutSeconds":  60,
+                        "audit":  "failures"
+                    },
+                    {
+                        "id":  "repo-status-fetch",
+                        "label":  "Repo status (fetch)",
+                        "script":  "repos.sh",
+                        "runner":  "wsl-bash",
+                        "sha256":  "357706fa71e1edf9114d7c8bef6d01c6da3aeca83c1034c1cffa12e7ce2cc289",
+                        "args":  [
+                                     "status",
+                                     "--fetch"
+                                 ],
+                        "timeoutSeconds":  300,
+                        "audit":  "failures"
+                    },
+                    {
+                        "id":  "push",
+                        "label":  "Push repo",
+                        "script":  "repos.sh",
+                        "runner":  "wsl-bash",
+                        "sha256":  "357706fa71e1edf9114d7c8bef6d01c6da3aeca83c1034c1cffa12e7ce2cc289",
+                        "args":  [
+                                     "push"
+                                 ],
+                        "param":  "repo",
+                        "timeoutSeconds":  300
                     }
                 ]
 }

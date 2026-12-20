@@ -17,6 +17,7 @@ foreach ($a in $manifest.actions) {
     $listed += $a.script
 }
 
+$listed = $listed | Select-Object -Unique
 foreach ($s in $listed) { Copy-Item (Join-Path $src $s) $dst -Force }
 Copy-Item (Join-Path $src 'manifest.json') $dst -Force
 

@@ -76,6 +76,52 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
 
                 Check("no refused script ever executed", !File.Exists(marker));
 
+                // Runtime parameter ("repo"): only where declared, only known values, safe charset.
+                WriteScript("echo.ps1", "Write-Output \"arg=$($args[0])\"; exit 0");
+                WriteScript("quiet.ps1", "exit 0");
+                WriteScript("quietfail.ps1", "exit 2");
+                WriteManifest(
+                    Entry("echo", "echo.ps1", param: "repo"),
+                    Entry("plain", "echo.ps1"),
+                    Entry("quiet", "quiet.ps1", audit: "failures"),
+                    Entry("quietfail", "quietfail.ps1", audit: "failures"),
+                    Entry("badparam", "echo.ps1", param: "path"));
+                Func<String, Boolean> known = x => x is "gui" or "pqc";
+                r = await runner.RunAsync("echo", "gui", known);
+                Check("declared param with known value runs and arrives as an argument", r.Ok && r.Output.Contains("arg=gui"), r.Output);
+                r = await runner.RunAsync("echo", "other", known);
+                Check("unknown repo id refused", !r.Ok && r.Reason == "not allowed");
+                r = await runner.RunAsync("echo", "gui;calc", x => true);
+                Check("param with unsafe characters refused even if validator says yes", !r.Ok && r.Reason == "not allowed");
+                r = await runner.RunAsync("echo", null, known);
+                Check("declared param missing refused", !r.Ok && r.Reason == "not allowed");
+                r = await runner.RunAsync("plain", "gui", known);
+                Check("param on an action without one refused", !r.Ok && r.Reason == "not allowed");
+                Check("unknown param type rejected from manifest", !ScriptRunner.LoadManifest(out _).Any(x => x.Id == "badparam"));
+
+                var before = File.ReadAllLines(Directory.GetFiles(Paths.Logs, "audit-*.jsonl").Single()).Length;
+                await runner.RunAsync("quiet");
+                var afterQuiet = File.ReadAllLines(Directory.GetFiles(Paths.Logs, "audit-*.jsonl").Single()).Length;
+                await runner.RunAsync("quietfail");
+                var afterFail = File.ReadAllLines(Directory.GetFiles(Paths.Logs, "audit-*.jsonl").Single()).Length;
+                Check("quiet action: success not audited, failure audited", afterQuiet == before && afterFail == before + 1);
+
+                // Data stays local: no code outside the two probes may open network connections, and no
+                // URL literal anywhere may point off this machine.
+                var src = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "src"));
+                var offenders = new List<String>();
+                foreach (var file in Directory.GetFiles(src, "*.cs", SearchOption.AllDirectories).Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar)))
+                {
+                    var text = File.ReadAllText(file);
+                    var rel = Path.GetRelativePath(src, file);
+                    if (rel != Path.Combine("Status", "Probes.cs") && System.Text.RegularExpressions.Regex.IsMatch(text, @"\b(HttpClient|TcpClient|Socket|WebClient|WebSocket|Dns\.)"))
+                        offenders.Add(rel + " (network API)");
+                    foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text, @"https?://[^\s""')]+"))
+                        if (!m.Value.StartsWith("http://127.0.0.1") && !m.Value.StartsWith("http://localhost"))
+                            offenders.Add($"{rel} ({m.Value})");
+                }
+                Check("no network use outside Probes.cs and no non-loopback URLs in plugin code", offenders.Count == 0, String.Join("; ", offenders));
+
                 // Config: non-loopback Ollama URL and junk hostnames are ignored.
                 Directory.CreateDirectory(Paths.Config);
                 File.WriteAllText(Paths.LocalConfig, JsonSerializer.Serialize(new { gitlabHost = "evil.com; rm -rf /", ollamaUrl = "http://10.0.0.5:11434", wslDistro = "Ubuntu && calc" }));
@@ -99,11 +145,11 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
 
         private static void WriteScript(String name, String body) => File.WriteAllText(Path.Combine(Paths.Actions, name), body);
 
-        private static Object Entry(String id, String script, String runner = "powershell", String sha = null, String[] args = null)
+        private static Object Entry(String id, String script, String runner = "powershell", String sha = null, String[] args = null, String param = null, String audit = null)
         {
             var path = Path.Combine(Paths.Actions, script);
             sha ??= File.Exists(path) ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant() : new String('0', 64);
-            return new { id, script, runner, sha256 = sha, args = args ?? Array.Empty<String>(), timeoutSeconds = 20 };
+            return new { id, script, runner, sha256 = sha, args = args ?? Array.Empty<String>(), timeoutSeconds = 20, param, audit };
         }
 
         private static void WriteManifest(params Object[] actions) =>

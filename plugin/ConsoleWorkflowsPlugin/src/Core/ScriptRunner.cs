@@ -20,7 +20,12 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
     //  * Runners are a closed set: "powershell" (.ps1) or "wsl-bash" (.sh). No shell strings.
     //  * Arguments come only from the manifest (static) and must match a strict character set; they are
     //    passed as an argument list, never concatenated into a command line by us.
+    //  * One runtime parameter type exists: "repo". The value must be a plain id AND be in the current
+    //    repo list (checked by the caller's validator); the script maps it to a path from its own config.
     //  * One run per action at a time: presses while it runs are ignored (and audited as such).
+    // Privacy: PluginLog goes to the Logi Plugin Service log folder, which the vendor's crash reporting
+    // may collect. Write only fixed text and exception TYPES there. Details (repo ids, output, paths)
+    // belong in AuditLog / run logs under %USERPROFILE%\ConsoleActions, which never leave this machine.
     internal sealed class ScriptRunner
     {
         private static readonly Regex ActionId = new(@"^[a-z0-9][a-z0-9-]{0,39}$");
@@ -33,9 +38,12 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
 
         public ScriptRunner(Func<LocalConfig> config) => this._config = config;
 
-        public sealed record ManifestAction(String Id, String Label, String Script, String Runner, String Sha256, String[] Args, Int32 TimeoutSeconds);
+        public sealed record ManifestAction(String Id, String Label, String Script, String Runner, String Sha256, String[] Args, Int32 TimeoutSeconds, String Param, Boolean Quiet);
 
-        public sealed record RunResult(Boolean Ok, Int32? ExitCode, String Reason);
+        // Output = stdout only, capped; used by status actions that return JSON.
+        public sealed record RunResult(Boolean Ok, Int32? ExitCode, String Reason, String Output = null, String RunLog = null);
+
+        private const Int32 MaxOutput = 512 * 1024;
 
         public Boolean IsRunning(String id) => this._running.ContainsKey(id);
 
@@ -61,7 +69,10 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
                         Runner: a.GetProperty("runner").GetString(),
                         Sha256: a.GetProperty("sha256").GetString()?.ToLowerInvariant(),
                         Args: a.TryGetProperty("args", out var args) ? args.EnumerateArray().Select(x => x.GetString()).ToArray() : Array.Empty<String>(),
-                        TimeoutSeconds: a.TryGetProperty("timeoutSeconds", out var t) && t.TryGetInt32(out var ts) ? Math.Clamp(ts, 1, 600) : 60);
+                        TimeoutSeconds: a.TryGetProperty("timeoutSeconds", out var t) && t.TryGetInt32(out var ts) ? Math.Clamp(ts, 1, 600) : 60,
+                        Param: a.TryGetProperty("param", out var pr) ? pr.GetString() : null,
+                        // "failures": routine polls only audit when something goes wrong.
+                        Quiet: a.TryGetProperty("audit", out var au) && au.GetString() == "failures");
 
                     if (Validate(action) is { } problem)
                     {
@@ -79,7 +90,7 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
             catch (Exception ex)
             {
                 error = "manifest unreadable";
-                PluginLog.Error(ex, "Could not read manifest.json");
+                PluginLog.Error($"Could not read manifest.json: {ex.GetType().Name}");
             }
             return list;
         }
@@ -93,18 +104,27 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
             if (a.Runner != "powershell" && a.Runner != "wsl-bash") return "unknown runner";
             if (a.Sha256 == null || !Sha256.IsMatch(a.Sha256)) return "missing or malformed sha256";
             if (a.Args.Any(x => x == null || !SafeArg.IsMatch(x))) return "unsafe argument";
+            if (a.Param != null && a.Param != "repo") return "unknown param type";
             return null;
         }
 
-        public async Task<RunResult> RunAsync(String id)
+        public async Task<RunResult> RunAsync(String id, String param = null, Func<String, Boolean> paramAllowed = null)
         {
-            var auditName = $"run:{id}";
+            var auditName = param == null ? $"run:{id}" : $"run:{id}:{param}";
 
             // Re-resolve against the manifest on disk every time: a key only holds an id, never a command.
             var action = LoadManifest(out var manifestError).FirstOrDefault(a => a.Id == id);
             if (action == null)
             {
                 AuditLog.Write(auditName, "refused", detail: manifestError ?? "not in manifest");
+                return new RunResult(false, null, "not allowed");
+            }
+
+            // A parameter is accepted only where the manifest declares one, and only a known value.
+            if ((action.Param == null) != (param == null)
+                || (param != null && (!ActionId.IsMatch(param) || paramAllowed == null || !paramAllowed(param))))
+            {
+                AuditLog.Write(auditName, "refused", detail: "parameter not allowed");
                 return new RunResult(false, null, "not allowed");
             }
 
@@ -136,9 +156,22 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
                 }
 
                 var psi = this.BuildStartInfo(action, scriptPath);
+                if (param != null)
+                {
+                    psi.ArgumentList.Add(param);
+                }
                 using var proc = new Process { StartInfo = psi };
                 var output = new StringBuilder();
-                proc.OutputDataReceived += (_, e) => { if (e.Data != null) lock (output) output.AppendLine(e.Data); };
+                var stdout = new StringBuilder();
+                proc.OutputDataReceived += (_, e) =>
+                {
+                    if (e.Data == null) return;
+                    lock (output)
+                    {
+                        output.AppendLine(e.Data);
+                        if (stdout.Length < MaxOutput) stdout.AppendLine(e.Data);
+                    }
+                };
                 proc.ErrorDataReceived += (_, e) => { if (e.Data != null) lock (output) output.AppendLine("ERR " + e.Data); };
 
                 proc.Start();
@@ -158,14 +191,20 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
                     return new RunResult(false, null, "timeout");
                 }
 
-                var runLog = WriteRunLog(id, output.ToString());
                 var ok = proc.ExitCode == 0;
-                AuditLog.Write(auditName, ok ? "ok" : "failed", proc.ExitCode, sw.ElapsedMilliseconds, runLog);
-                return new RunResult(ok, proc.ExitCode, ok ? null : LastReason(output.ToString()) ?? $"exit {proc.ExitCode}");
+                String runLog = null;
+                if (!ok || !action.Quiet)
+                {
+                    runLog = WriteRunLog(param == null ? id : $"{id}-{param}", output.ToString());
+                    AuditLog.Write(auditName, ok ? "ok" : "failed", proc.ExitCode, sw.ElapsedMilliseconds, runLog);
+                }
+                String text;
+                lock (output) text = stdout.ToString();
+                return new RunResult(ok, proc.ExitCode, ok ? null : LastReason(output.ToString()) ?? $"exit {proc.ExitCode}", text, runLog);
             }
             catch (Exception ex)
             {
-                PluginLog.Error(ex, $"Run of {id} failed");
+                PluginLog.Error($"Run failed: {ex.GetType().Name}");
                 AuditLog.Write(auditName, "error", null, sw.ElapsedMilliseconds, ex.GetType().Name);
                 return new RunResult(false, null, "error");
             }
@@ -222,7 +261,7 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
             }
             catch (Exception ex)
             {
-                PluginLog.Warning(ex, "Could not write run log");
+                PluginLog.Warning($"Could not write run log: {ex.GetType().Name}");
                 return null;
             }
         }
