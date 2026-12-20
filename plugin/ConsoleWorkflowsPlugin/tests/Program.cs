@@ -132,6 +132,7 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
 
                 await WriteTests();
                 await LabTests(runner);
+                LayoutTests();
 
                 var audit = File.ReadAllLines(Directory.GetFiles(Paths.Logs, "audit-*.jsonl").Single());
                 Check("every attempt audited", audit.Length >= 14, $"{audit.Length} lines");
@@ -240,6 +241,26 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
         {
             var m = System.Text.RegularExpressions.Regex.Match(head, @"Content-Length:\s*(\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             return m.Success ? Int32.Parse(m.Groups[1].Value) : 0;
+        }
+
+        // Console folder: every page is a full 3x3, every key exists, and only the two
+        // destructive keys need a long press.
+        private static void LayoutTests()
+        {
+            var keys = new KeyRegistry();
+            foreach (var (page, slots) in KeyRegistry.Pages)
+            {
+                Check($"page {page}: 9 slots", slots.Length == 9);
+                Check($"page {page}: slot 9 is Home/Exit", slots[8] == (page == "home" ? "nav:exit" : "nav:home"));
+                var missing = slots.Where(t => t.StartsWith("key:") && keys.Get(t[4..]) == null).ToList();
+                Check($"page {page}: every key exists", missing.Count == 0, String.Join(", ", missing));
+                var navs = slots.Where(t => t.StartsWith("nav:") && t != "nav:exit").Select(t => t[4..]);
+                Check($"page {page}: every link goes to a page", navs.All(n => KeyRegistry.Pages.ContainsKey(n) || n is "sessions" or "push"));
+            }
+            var hold = keys.All.Where(k => k.HoldToConfirm).Select(k => k.Id).OrderBy(x => x).ToArray();
+            Check("long press required exactly for reset and scenario", hold.SequenceEqual(new[] { "demo-reset", "scenario-ssh" }), String.Join(",", hold));
+            Check("every shared key is placed on some page",
+                keys.All.All(k => KeyRegistry.Pages.Values.Any(p => p.Contains("key:" + k.Id))));
         }
 
         // Phase 3: lab allowlist and lab-target parameters.

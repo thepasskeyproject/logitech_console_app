@@ -15,6 +15,7 @@
     <Compile Include="..\src\Write\*.cs" Link="Write\%(Filename)%(Extension)" />
     <Compile Include="..\src\Ui\*.cs" Link="Ui\%(Filename)%(Extension)" />
     <Compile Include="..\src\Demo\*.cs" Link="Demo\%(Filename)%(Extension)" />
+    <Compile Include="..\src\Keys\*.cs" Link="Keys\%(Filename)%(Extension)" />
     <Compile Include="..\src\Helpers\PluginLog.cs" Link="Helpers\PluginLog.cs" />
     <PackageReference Include="LogiPluginApi" Version="6.*" />
   </ItemGroup>

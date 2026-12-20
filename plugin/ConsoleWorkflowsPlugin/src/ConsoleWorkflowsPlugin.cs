@@ -12,6 +12,9 @@
 
         internal StatusHub Hub { get; private set; }
 
+        // Shared key logic: the same instances back standalone actions and the Console folder.
+        internal KeyRegistry Keys { get; } = new();
+
         public ConsoleWorkflowsPlugin()
         {
             PluginLog.Init(this.Log);

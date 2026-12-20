@@ -50,17 +50,21 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
 
         public override String GetButtonDisplayName(PluginImageSize imageSize) => "Claude\nSessions";
 
-        public override BitmapImage GetButtonImage(PluginImageSize imageSize)
+        public override BitmapImage GetButtonImage(PluginImageSize imageSize) => DrawSummary(this.Hub, imageSize);
+
+        public override BitmapImage GetCommandImage(String actionParameter, PluginImageSize imageSize) => DrawSession(this.Hub, actionParameter, imageSize);
+
+        // Shared with the Console folder's Sessions page.
+        internal static BitmapImage DrawSummary(StatusHub hub, PluginImageSize imageSize)
         {
-            var sessions = this.Hub?.Sessions.Sessions ?? Array.Empty<ClaudeSession>();
+            var sessions = hub?.Sessions.Sessions ?? Array.Empty<ClaudeSession>();
             var needing = sessions.Count(s => s.NeedsYou);
             var bg = needing > 0 ? KeyArt.Amber : sessions.Any(s => s.State == "done") ? KeyArt.Blue : KeyArt.Dark;
             return KeyArt.Render(imageSize, bg, "Sessions", sessions.Count == 0 ? "none" : $"{sessions.Count} open");
         }
 
-        public override BitmapImage GetCommandImage(String actionParameter, PluginImageSize imageSize)
+        internal static BitmapImage DrawSession(StatusHub hub, String actionParameter, PluginImageSize imageSize)
         {
-            var hub = this.Hub;
             var s = hub?.Sessions.Sessions.FirstOrDefault(x => x.Id == actionParameter);
             if (s == null)
             {

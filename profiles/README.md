@@ -4,15 +4,15 @@ Exported Options+ profiles (`.lp5`) for the MX Creative Console, so the setup ca
 machine or shared. Profiles switch automatically with the foreground app. The key behavior lives in the
 Console Workflows plugin, and these files only place its actions on keys and pages.
 
-| File | App | Pages and keys |
-|---|---|---|
-| `Home.lp5` | Default (any app) | Home: status keys, profile jumps. See `docs/layout.md` |
-| `Build.lp5` | Windows Terminal, VS Code | Build, Claude sessions, Push |
-| `Write.lp5` | Word, Outlook | Write tools and preset dial |
-| `Demo.lp5` | Presentation and browser | Demo keys and scrub dial |
-| `Meet.lp5` | Teams | Meeting controls (built-in Options+ actions) |
+Because the whole Console is one plugin folder (see `docs/layout.md`), a profile only needs the
+**Console** key, plus any built-in Options+ actions you add yourself (for example Teams controls).
+Expect one file:
 
-None of the files exist yet. Add each one after building the profile in Options+ (see below).
+| File | Contents |
+|---|---|
+| `Console.lp5` | Default profile: the Console folder key, plus any extras you add |
+
+It doesn't exist yet. Add it after placing the key in Options+ (see below).
 
 ## Adding or updating a profile
 

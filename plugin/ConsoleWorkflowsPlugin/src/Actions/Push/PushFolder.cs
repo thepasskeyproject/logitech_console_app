@@ -55,9 +55,15 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
         public override IEnumerable<String> GetButtonPressActionNames(DeviceType deviceType) =>
             (this.Hub?.Repos.Repos ?? Array.Empty<RepoInfo>()).Select(r => this.CreateCommandName(r.Id));
 
-        public override BitmapImage GetButtonImage(PluginImageSize imageSize)
+        public override BitmapImage GetButtonImage(PluginImageSize imageSize) =>
+            this.Hub == null ? KeyArt.Render(imageSize, KeyArt.Grey, "Push", "starting") : DrawSummary(this.Hub, imageSize);
+
+        public override BitmapImage GetCommandImage(String actionParameter, PluginImageSize imageSize) =>
+            this.Hub == null ? KeyArt.Render(imageSize, KeyArt.Grey, "…") : DrawRepo(this.Hub, actionParameter, imageSize);
+
+        // Shared with the Console folder's Push page.
+        internal static BitmapImage DrawSummary(StatusHub hub, PluginImageSize imageSize)
         {
-            var hub = this.Hub;
             if (hub == null) return KeyArt.Render(imageSize, KeyArt.Grey, "Push", "starting");
             if (hub.GitLab.Health != Health.Good) return KeyArt.Render(imageSize, KeyArt.Grey, "Push", "VPN");
             var repos = hub.Repos.Repos;
@@ -68,9 +74,8 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
             return KeyArt.Render(imageSize, bg, "Push", work > 0 ? $"{work} to push" : broken > 0 ? $"{broken} blocked" : "all synced");
         }
 
-        public override BitmapImage GetCommandImage(String actionParameter, PluginImageSize imageSize)
+        internal static BitmapImage DrawRepo(StatusHub hub, String actionParameter, PluginImageSize imageSize)
         {
-            var hub = this.Hub;
             var r = hub?.Repos.Repos.FirstOrDefault(x => x.Id == actionParameter);
             if (r == null) return KeyArt.Render(imageSize, KeyArt.Grey, "gone");
 
