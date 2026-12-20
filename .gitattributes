@@ -1,6 +1,9 @@
+# This repo is used from both Windows git and WSL git: store and check out LF everywhere,
+# so the two never disagree about which files changed.
+* text=auto eol=lf
+*.png binary
+
 # Scripts are hash-pinned in actions/manifest.json: git must never rewrite their bytes
 # (no CRLF/LF conversion), or the plugin will correctly refuse to run them.
 actions/*.ps1 -text
 actions/*.sh  -text
-hooks/*.py    text eol=lf
-hooks/*.sh    text eol=lf

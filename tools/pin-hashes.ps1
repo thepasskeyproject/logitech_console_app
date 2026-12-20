@@ -12,6 +12,6 @@ foreach ($a in $manifest.actions) {
     if ($a.sha256 -ne $hash) { Write-Output "$($a.id): $($a.sha256) -> $hash"; $a.sha256 = $hash }
 }
 
-$json = $manifest | ConvertTo-Json -Depth 5
+$json = ($manifest | ConvertTo-Json -Depth 5) -replace "`r`n", "`n"   # LF: see .gitattributes
 [IO.File]::WriteAllText($manifestPath, $json + "`n", (New-Object Text.UTF8Encoding $false))
 Write-Output "manifest.json updated; review with: git diff actions/manifest.json"
