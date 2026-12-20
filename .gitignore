@@ -1,0 +1,20 @@
+# .NET build output
+bin/
+obj/
+*.user
+.vs/
+*.lplug4
+
+# Runtime state and logs never belong in the repo
+logs/
+status/
+*.log
+
+# Local-only config: anything work-specific (GitLab host, repo names/paths,
+# lab host allowlist) lives in *.local.json and never leaves this machine.
+# Commit *.example.json templates instead.
+*.local.json
+.env
+
+# The original handoff names internal projects; keep it local.
+MX-Creative-Console-Handoff.md

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Security tests for the allowlisted runner and config parsing. Compiles the plugin's own Core
+       sources (linked, not copied) and runs them against a temporary folder. Run: dotnet run -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <RootNamespace>Loupedeck.ConsoleWorkflowsPlugin</RootNamespace>
+    <NoWarn>$(NoWarn);SA0001;SA1503;SA1516;SA1402;SA1649;SA1134;SA1515;SA1136;SA1501;SA1310;SA1025;SA1502</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\src\Core\*.cs" Link="Core\%(Filename)%(Extension)" />
+    <Compile Include="..\src\Helpers\PluginLog.cs" Link="Helpers\PluginLog.cs" />
+    <PackageReference Include="LogiPluginApi" Version="6.*" />
+  </ItemGroup>
+</Project>

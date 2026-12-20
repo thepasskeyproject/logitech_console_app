@@ -1,0 +1,54 @@
+# Console layout
+
+Screens follow what you're doing. Options+ "Adapt to App" profiles switch pages by foreground app
+(Windows Terminal, VS Code, Word, Outlook, Teams). Within a profile, use the Keypad page buttons,
+and let plugin screens (dynamic folders) open from a key. Home is always one press away.
+
+Colors mean the same thing on every screen:
+
+| Color | Meaning |
+|---|---|
+| Green | good / in sync / done OK |
+| Amber | needs you (permission prompt, question) / uncommitted changes |
+| Blue | your turn (Claude finished) / commits ready to push |
+| Red | broken or blocked (VPN down, failed run, conflict, secret found) |
+| Grey | unavailable or not configured |
+| Dark | neutral / working |
+
+## Home (all profiles)
+
+| Key | Action | Status |
+|---|---|---|
+| 1 | GitLab / VPN | ✅ Phase 1 |
+| 2 | Local LLM (model in VRAM on :11435; read-only) | ✅ Phase 1 |
+| 3 | Claude needs you: press focuses Windows Terminal | ✅ Phase 1 |
+| 4 | Claude Sessions screen (one key per session) | ✅ Phase 1 |
+| 5 | Push screen | Phase 1b |
+| 6–9 | Build / Demo / Write / Meet profiles | Options+ (Phase 0) |
+
+Dialpad: dial = volume, roller = scroll, buttons = undo, redo, focus mode, lock (Phase 0, built-in actions).
+
+## Claude Sessions screen
+
+One key per live Claude Code session in WSL, most urgent first: needs you, then your turn, then the
+rest. Each key shows the worktree with the configured prefix stripped (`myproject_app-feature-x`
+becomes `app-feature-x`) and the state, plus the branch when the worktree name doesn't already
+say it. Sessions beyond one page spill onto further pages. Sessions started with `claude --bare`
+skip hooks, so they don't appear.
+
+## Build (Windows Terminal / VS Code)
+
+Key 8 = Open logs (✅). The others (Claude Code in repo, repo status, push, tests, dev stack, handoff
+brief, Ollama model picker) are planned for Phase 1b and Phase 2.
+
+The Ollama model picker must not load a model that would evict one another local-model Claude session
+or service is using. Large models can't share the GPU, so the picker will warn first.
+
+## Push screen (Phase 1b): consistent with how you work in WSL
+
+- Default mode is **`push-only`**: it pushes commits you or your merge script already made. Under the
+  convention of the main repos, Claude commits locally and you push from your own terminal. The console key
+  is your push, and it never edits `main` directly.
+- `commit-and-push` is opt-in per repo in `repos.local.json`.
+- Feature worktrees (`~/repo-branch`) are not separate keys. The repo key pushes the main checkout's
+  current branch.

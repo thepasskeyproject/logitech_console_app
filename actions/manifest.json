@@ -1,0 +1,15 @@
+{
+    "actions":  [
+                    {
+                        "id":  "selftest",
+                        "label":  "Self-test",
+                        "script":  "selftest.ps1",
+                        "timeoutSeconds":  30,
+                        "sha256":  "eb14429e0daef3fda2041d6b2dd6cc8300b16ab8e08a286f49d4672274cc3bf7",
+                        "runner":  "powershell",
+                        "args":  [
+
+                                 ]
+                    }
+                ]
+}

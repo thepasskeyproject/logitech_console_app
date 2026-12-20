@@ -1,0 +1,6 @@
+# Scripts are hash-pinned in actions/manifest.json: git must never rewrite their bytes
+# (no CRLF/LF conversion), or the plugin will correctly refuse to run them.
+actions/*.ps1 -text
+actions/*.sh  -text
+hooks/*.py    text eol=lf
+hooks/*.sh    text eol=lf
