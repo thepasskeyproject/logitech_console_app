@@ -83,6 +83,8 @@ Everything the console knows stays on this machine:
 | Session state (repo, worktree, branch, state word) | `ConsoleActions\status\sessions\` | No |
 | Repo status and push results | plugin memory, `ConsoleActions\logs\` | No |
 | Audit log and full script output | `ConsoleActions\logs\` | No |
+| Text you send to the Write tools | Ollama on 127.0.0.1 only; the result goes to the clipboard, kept out of Win+V history and cloud sync | No. The audit log records lengths, preset and model, never the text |
+| Templates | `ConsoleActions\templates\` | No |
 | Config (GitLab host, repo list) | `ConsoleActions\config\*.local.json` | No (gitignored) |
 | Logi plugin log | `%LOCALAPPDATA%\Logi\LogiPluginService\Logs\plugin_logs\` | Fixed text and exception **types** only; no repo names, paths or output |
 

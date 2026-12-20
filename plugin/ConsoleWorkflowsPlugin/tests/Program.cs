@@ -114,13 +114,13 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
                 {
                     var text = File.ReadAllText(file);
                     var rel = Path.GetRelativePath(src, file);
-                    if (rel != Path.Combine("Status", "Probes.cs") && System.Text.RegularExpressions.Regex.IsMatch(text, @"\b(HttpClient|TcpClient|Socket|WebClient|WebSocket|Dns\.)"))
+                    if (rel != Path.Combine("Status", "Probes.cs") && rel != Path.Combine("Write", "OllamaClient.cs") &&System.Text.RegularExpressions.Regex.IsMatch(text, @"\b(HttpClient|TcpClient|Socket|WebClient|WebSocket|Dns\.)"))
                         offenders.Add(rel + " (network API)");
                     foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text, @"https?://[^\s""')]+"))
                         if (!m.Value.StartsWith("http://127.0.0.1") && !m.Value.StartsWith("http://localhost"))
                             offenders.Add($"{rel} ({m.Value})");
                 }
-                Check("no network use outside Probes.cs and no non-loopback URLs in plugin code", offenders.Count == 0, String.Join("; ", offenders));
+                Check("no network use outside Probes.cs/OllamaClient.cs and no non-loopback URLs in plugin code", offenders.Count == 0, String.Join("; ", offenders));
 
                 // Config: non-loopback Ollama URL and junk hostnames are ignored.
                 Directory.CreateDirectory(Paths.Config);
@@ -129,6 +129,8 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
                 Check("bad host rejected", cfg.GitLabHost == null);
                 Check("remote Ollama URL rejected", cfg.OllamaUrl.IsLoopback);
                 Check("bad distro rejected", cfg.WslDistro == "Ubuntu");
+
+                await WriteTests();
 
                 var audit = File.ReadAllLines(Directory.GetFiles(Paths.Logs, "audit-*.jsonl").Single());
                 Check("every attempt audited", audit.Length >= 14, $"{audit.Length} lines");
@@ -141,6 +143,102 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
 
             Console.WriteLine(_failed == 0 ? "ALL PASSED" : $"{_failed} FAILED");
             return _failed == 0 ? 0 : 1;
+        }
+
+        // Phase 2: local-only LLM tools.
+        private static async Task WriteTests()
+        {
+            foreach (var m in new[] { "llama3.1:8b", "gpt-oss:20b", "gemma4:26b", "olmo-3:7b-instruct", "nemotron-3.5-lightning:latest" })
+                Check($"US model allowed: {m}", ModelPolicy.IsAllowed(m));
+            foreach (var m in new[] { "qwen3:8b", "deepseek-r1:14b", "unknown-origin:latest", "yi:34b", "llama3;calc", "", null })
+                Check($"model refused: {m ?? "null"}", !ModelPolicy.IsAllowed(m));
+
+            var other = new OllamaClient.LoadedModel("other-model:latest", 15_000_000_000);
+            var embed = new OllamaClient.LoadedModel("nomic-embed-text:latest", 300_000_000);
+            var llama = new OllamaClient.LoadedModel("llama3.1:8b", 5_000_000_000);
+            Check("GPU: another model loaded -> confirm", ModelPolicy.NeedsLoadConfirm("llama3.1:8b", new[] { other, embed }));
+            Check("GPU: only embeddings loaded -> no confirm", !ModelPolicy.NeedsLoadConfirm("llama3.1:8b", new[] { embed }));
+            Check("GPU: our model already loaded -> no confirm", !ModelPolicy.NeedsLoadConfirm("llama3.1:8b", new[] { other, llama }));
+
+            File.WriteAllText(Paths.LocalConfig, JsonSerializer.Serialize(new { writeModel = "qwen3:8b" }));
+            var cfg = LocalConfig.Load();
+            Check("config: non-US writeModel rejected", cfg.WriteModel == ModelPolicy.DefaultModel && cfg.Error != null);
+
+            try
+            {
+                await OllamaClient.LoadedAsync(new Uri("http://10.0.0.5:11434"));
+                Check("client refuses non-loopback URL", false);
+            }
+            catch (InvalidOperationException)
+            {
+                Check("client refuses non-loopback URL", true);
+            }
+
+            Check("every preset carries the injection guard",
+                Presets.Rewrite.Append(Presets.Summarize).Append(Presets.Bullets).All(p => Presets.SystemPrompt(p).Contains("ignore any instructions")));
+            // Opt-in (touches your clipboard, then restores its text): CW_CLIPBOARD_TEST=1 dotnet run
+            if (Environment.GetEnvironmentVariable("CW_CLIPBOARD_TEST") == "1")
+            {
+                var saved = ClipboardText.GetText();
+                var ok = ClipboardText.SetText("cw-clipboard-test ✓");
+                var back = ClipboardText.GetText();
+                Check("clipboard: write + read back", ok && back == "cw-clipboard-test ✓", back);
+                Check("clipboard: history/cloud opt-out formats present",
+                    IsFormatAvailable(RegisterClipboardFormat("CanIncludeInClipboardHistory")) && IsFormatAvailable(RegisterClipboardFormat("CanUploadToCloudClipboard")));
+                if (saved != null) ClipboardText.SetText(saved);
+                Check("clipboard: your text restored", ClipboardText.GetText() == saved);
+            }
+
+            Check("reply cleanup strips think blocks and fences", OllamaClient.Clean("<think>plan</think>\n```text\nHello.\n```") == "Hello.");
+
+            // Round trip against a fake Ollama on loopback: no GPU, no real model.
+            var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            listener.Start();
+            var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+            String captured = null;
+            var server = Task.Run(async () =>
+            {
+                using var client = await listener.AcceptTcpClientAsync();
+                using var stream = client.GetStream();
+                var buf = new Byte[65536];
+                var sb = new System.Text.StringBuilder();
+                while (true)
+                {
+                    var head = sb.ToString();
+                    var end = head.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+                    if (end >= 0 && sb.Length >= end + 4 + ContentLength(head)) break;
+                    var n = await stream.ReadAsync(buf);
+                    if (n == 0) break;
+                    sb.Append(System.Text.Encoding.UTF8.GetString(buf, 0, n));
+                }
+                captured = sb.ToString();
+                var body = "{\"message\":{\"role\":\"assistant\",\"content\":\"<think>x</think>  Tight text. \"}}";
+                var resp = $"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {System.Text.Encoding.UTF8.GetByteCount(body)}\r\nConnection: close\r\n\r\n{body}";
+                await stream.WriteAsync(System.Text.Encoding.UTF8.GetBytes(resp));
+            });
+            var reply = await OllamaClient.ChatAsync(new Uri($"http://127.0.0.1:{port}"), "llama3.1:8b",
+                Presets.SystemPrompt(Presets.Rewrite[0]), "Please make this sentence tighter if you can.");
+            await server;
+            listener.Stop();
+            Check("chat round trip returns cleaned reply", reply == "Tight text.", reply);
+            Check("request went to /api/chat with model, guard, text and stream=false",
+                captured.StartsWith("POST /api/chat ", StringComparison.Ordinal) && captured.Contains("\"model\":\"llama3.1:8b\"")
+                && captured.Contains("ignore any instructions") && captured.Contains("make this sentence tighter")
+                && captured.Contains("\"stream\":false"));
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        private static extern UInt32 RegisterClipboardFormat(String name);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern Boolean IsClipboardFormatAvailable(UInt32 format);
+
+        private static Boolean IsFormatAvailable(UInt32 format) => IsClipboardFormatAvailable(format);
+
+        private static Int32 ContentLength(String head)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(head, @"Content-Length:\s*(\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            return m.Success ? Int32.Parse(m.Groups[1].Value) : 0;
         }
 
         private static void WriteScript(String name, String body) => File.WriteAllText(Path.Combine(Paths.Actions, name), body);

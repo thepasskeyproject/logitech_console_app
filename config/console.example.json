@@ -3,5 +3,6 @@
   "gitlabPort": 22,
   "ollamaUrl": "http://127.0.0.1:11435",
   "wslDistro": "Ubuntu",
-  "labelStripPrefixes": ["myproject_"]
+  "labelStripPrefixes": ["myproject_"],
+  "writeModel": "llama3.1:8b"
 }

@@ -18,6 +18,7 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
         public Uri OllamaUrl { get; private set; } = new("http://127.0.0.1:11435");
         public String WslDistro { get; private set; } = "Ubuntu";
         public String[] LabelStripPrefixes { get; private set; } = Array.Empty<String>();
+        public String WriteModel { get; private set; } = ModelPolicy.DefaultModel;   // US-made allowlist only
         public String Error { get; private set; }
 
         public static LocalConfig Load()
@@ -52,6 +53,17 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
                 if (root.TryGetProperty("wslDistro", out var distro) && distro.GetString() is { } d && DistroName.IsMatch(d))
                 {
                     cfg.WslDistro = d;
+                }
+                if (root.TryGetProperty("writeModel", out var wm) && wm.GetString() is { } m)
+                {
+                    if (ModelPolicy.IsAllowed(m))
+                    {
+                        cfg.WriteModel = m;
+                    }
+                    else
+                    {
+                        cfg.Error = "writeModel not on the US-made allowlist";
+                    }
                 }
                 if (root.TryGetProperty("labelStripPrefixes", out var strip) && strip.ValueKind == JsonValueKind.Array)
                 {

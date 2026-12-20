@@ -44,6 +44,38 @@ brief, Ollama model picker) are planned for Phase 1b and Phase 2.
 The Ollama model picker must not load a model that would evict one another local-model Claude session
 or service is using. Large models can't share the GPU, so the picker will warn first.
 
+## Write (Word, Outlook): Phase 2, built
+
+| Key | Action |
+|---|---|
+| 1 | **Rewrite** with the active preset (the key shows it) |
+| 2 | **Summarize** |
+| 3 | **Bullets** |
+| 4–6 | Open the SOW, Proposal or Job req template |
+| 7 | Word count |
+| 8 | Insert today's date |
+| 9 | Back to Home |
+
+Dialpad dial: **Write preset** (Tighten, Exec summary, Government formal, Plain English,
+Compliance check). Pressing the dial resets it to Tighten. Roller: scroll (built-in).
+
+How keys 1–3 work:
+
+1. In Word, Outlook, OneNote, PowerPoint or Notepad, the key copies your selection. Anywhere else it
+   uses what you already copied, and it never sends keystrokes to a terminal.
+2. The text goes to Ollama on 127.0.0.1 only, using `writeModel` from `console.local.json`. The
+   default is `llama3.1:8b`, and only US-made model families are accepted.
+3. The result lands on the clipboard, kept out of Win+V history and cloud sync. Paste it yourself
+   with Ctrl+V. Nothing is ever pasted automatically.
+4. The key shows `… local`, then `✓ N words`, or a reason: `no text`, `too long`, `LLM down` or
+   `timeout`.
+
+If loading the model could push another model out of the GPU, the first press shows amber
+`load? GPU`. Press again within 5 seconds to go ahead.
+
+Templates: put `sow`, `proposal` or `jobreq` with the extension `.dotx`, `.docx`, `.md` or `.txt` in
+`%USERPROFILE%\ConsoleActions\templates\`. A key shows `add file` until its template is there.
+
 ## Push screen (Phase 1b, built): consistent with how you work in WSL
 
 One key per GitLab repo: the label, the branch, then `synced` (green), `N changed` (amber), `↑N` (blue),
