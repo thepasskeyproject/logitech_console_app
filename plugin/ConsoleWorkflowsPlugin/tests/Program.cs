@@ -131,6 +131,7 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
                 Check("bad distro rejected", cfg.WslDistro == "Ubuntu");
 
                 await WriteTests();
+                await LabTests(runner);
 
                 var audit = File.ReadAllLines(Directory.GetFiles(Paths.Logs, "audit-*.jsonl").Single());
                 Check("every attempt audited", audit.Length >= 14, $"{audit.Length} lines");
@@ -239,6 +240,46 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
         {
             var m = System.Text.RegularExpressions.Regex.Match(head, @"Content-Length:\s*(\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             return m.Success ? Int32.Parse(m.Groups[1].Value) : 0;
+        }
+
+        // Phase 3: lab allowlist and lab-target parameters.
+        private static async Task LabTests(ScriptRunner runner)
+        {
+            foreach (var h in new[] { "10.20.0.5", "172.16.1.1", "172.31.255.254", "192.168.56.10" })
+                Check($"lab address accepted: {h}", LabAllowlist.IsLabAddress(h));
+            foreach (var h in new[] { "8.8.8.8", "172.32.0.1", "127.0.0.1", "169.254.1.1", "lab-host", "10.0.0.0/8", "010.1.1.1", "::1", "", null })
+                Check($"lab address refused: {h ?? "null"}", !LabAllowlist.IsLabAddress(h));
+
+            void Lab(Object o) => File.WriteAllText(LabAllowlist.FilePath, JsonSerializer.Serialize(o));
+            File.Delete(LabAllowlist.FilePath);
+            Check("no lab list -> every lab action disabled", LabAllowlist.Load().Error != null);
+            Lab(new { targets = new[] { new { id = "lab-ssh", host = "10.20.0.5" }, new { id = "web", host = "8.8.8.8" } }, scenarioTarget = "lab-ssh" });
+            Check("one public host poisons the whole list", LabAllowlist.Load() is { Error: not null } bad && !bad.Contains("10.20.0.5"));
+            Lab(new { targets = new[] { new { id = "lab-ssh", host = "10.20.0.5" } }, scenarioTarget = "other" });
+            Check("scenarioTarget must be a listed target", LabAllowlist.Load().Error != null);
+            Lab(new { targets = new[] { new { id = "lab-ssh", host = "10.20.0.5" }, new { id = "lab-web", host = "10.20.0.6" } }, scenarioTarget = "lab-ssh" });
+            var lab = LabAllowlist.Load();
+            Check("valid lab list loads", lab.Error == null && lab.ScenarioHost == "10.20.0.5" && lab.Contains("10.20.0.6") && !lab.Contains("10.20.0.7"));
+
+            WriteScript("labecho.ps1", "Write-Output \"target=$($args[0])\"; exit 0");
+            WriteManifest(Entry("lab-echo", "labecho.ps1", param: "lab-target"), Entry("repo-echo", "labecho.ps1", param: "repo"));
+            var r = await runner.RunAsync("lab-echo", "10.20.0.5", lab.Contains);
+            Check("lab action runs against an allowlisted target", r.Ok && r.Output.Contains("target=10.20.0.5"), r.Output);
+            r = await runner.RunAsync("lab-echo", "10.20.0.7", lab.Contains);
+            Check("lab action refused for an unlisted private host", !r.Ok && r.Reason == "not allowed");
+            r = await runner.RunAsync("lab-echo", "8.8.8.8", x => true);
+            Check("lab action refused for a public host even if validator says yes", !r.Ok && r.Reason == "not allowed");
+            r = await runner.RunAsync("lab-echo", "10.20.0.5;calc", x => true);
+            Check("lab target with extra characters refused", !r.Ok && r.Reason == "not allowed");
+            r = await runner.RunAsync("repo-echo", "10.20.0.5", x => true);
+            Check("an IP is not accepted where a repo id is declared", !r.Ok && r.Reason == "not allowed");
+
+            File.WriteAllText(Paths.LocalConfig, JsonSerializer.Serialize(new { demoDashboardUrl = "https://dashboard.example.com" }));
+            Check("public dashboard URL rejected", LocalConfig.Load() is { DemoDashboardUrl: null, Error: not null });
+            File.WriteAllText(Paths.LocalConfig, JsonSerializer.Serialize(new { demoDashboardUrl = "http://127.0.0.1:8443/demo" }));
+            Check("loopback dashboard URL accepted", LocalConfig.Load().DemoDashboardUrl != null);
+            File.WriteAllText(Paths.LocalConfig, JsonSerializer.Serialize(new { demoDashboardUrl = "file:///C:/Windows/System32/calc.exe" }));
+            Check("non-http dashboard URL rejected", LocalConfig.Load().DemoDashboardUrl == null);
         }
 
         private static void WriteScript(String name, String body) => File.WriteAllText(Path.Combine(Paths.Actions, name), body);

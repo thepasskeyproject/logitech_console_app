@@ -12,6 +12,27 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
     {
         private static readonly String[] WritingApps = { "WINWORD", "OUTLOOK", "olk", "ONENOTE", "POWERPNT", "notepad" };
 
+        // Demo step keys and the dial: arrow keys only, into a slide deck or browser-based demo.
+        private static readonly String[] PresentationApps = { "POWERPNT", "msedge", "chrome", "firefox" };
+
+        public const UInt16 VK_LEFT = 0x25;
+        public const UInt16 VK_RIGHT = 0x27;
+
+        public static Boolean ForegroundIsPresentationApp() =>
+            ForegroundProcess() is { } name && PresentationApps.Any(a => a.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+        // One arrow key press. Only Left/Right, only into a presentation app.
+        public static Boolean StepPresentation(Boolean forward)
+        {
+            if (!ForegroundIsPresentationApp())
+            {
+                return false;
+            }
+            var vk = forward ? VK_RIGHT : VK_LEFT;
+            Send(Key(vk, false), Key(vk, true));
+            return true;
+        }
+
         public static String ForegroundProcess()
         {
             try

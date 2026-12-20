@@ -44,6 +44,44 @@ brief, Ollama model picker) are planned for Phase 1b and Phase 2.
 The Ollama model picker must not load a model that would evict one another local-model Claude session
 or service is using. Large models can't share the GPU, so the picker will warn first.
 
+## Demo: Phase 3, built
+
+| Key | Action | Press |
+|---|---|---|
+| 1 | Presenter on / off (`presenter-on`, `presenter-off`): notifications off, taskbar auto-hide, optional display layout | single |
+| 2 | Launch demo stack (`demo-stack`) | single |
+| 3 | **Reset demo** (`demo-reset`) | **long press** |
+| 4 | **SSH lab scenario** (`scenario-ssh`), lab allowlist only | **long press** |
+| 5 | Stop scenario and clean up (`demo-stop`) | single |
+| 6 | Open the live dashboard (`demoDashboardUrl`) | single |
+| 7–8 | Next / previous step: Right / Left arrow into PowerPoint or a browser only | single |
+| 9 | Back to Home | |
+
+Dial: **Demo scrub**, one arrow key per detent and at most 5 per turn event.
+
+Long-press keys show red `hold`. A short press does nothing except show amber `hold ⏱` and write an
+audit entry. Only the SDK's `LongPress` event starts the action. If the device never sends that event,
+the key can't fire at all, so it fails closed. Check this on the hardware before relying on it.
+
+Keys 2–5 run manifest actions with those fixed ids. Until you add the script, the key shows grey
+`not set up`. Start from `actions/templates/lab-action.sh`, put your existing lab command where it is
+marked, add the manifest entry, then run `tools/pin-hashes.ps1` and `actions/deploy.ps1`.
+
+The lab allowlist lives in `config\lab.local.json` (see `config/lab.example.json`). The rule is
+compiled in:
+
+- every target must be a private IPv4 literal (10/8, 172.16/12 or 192.168/16)
+- no hostnames, ranges or public addresses
+- at most 16 targets
+- one bad entry disables every lab action
+
+The scenario key passes `scenarioTarget`'s address as a `lab-target` parameter. The runner checks it
+three times:
+
+1. it is a listed host
+2. it is in a private range, whatever the caller says
+3. the script itself checks it again
+
 ## Write (Word, Outlook): Phase 2, built
 
 | Key | Action |

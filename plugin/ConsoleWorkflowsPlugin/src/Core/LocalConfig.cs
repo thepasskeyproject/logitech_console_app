@@ -19,6 +19,7 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
         public String WslDistro { get; private set; } = "Ubuntu";
         public String[] LabelStripPrefixes { get; private set; } = Array.Empty<String>();
         public String WriteModel { get; private set; } = ModelPolicy.DefaultModel;   // US-made allowlist only
+        public Uri DemoDashboardUrl { get; private set; }      // loopback or a private lab IPv4; null = not set up
         public String Error { get; private set; }
 
         public static LocalConfig Load()
@@ -49,6 +50,19 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
                     && u.IsLoopback && (u.Scheme == "http" || u.Scheme == "https"))
                 {
                     cfg.OllamaUrl = u;
+                }
+                if (root.TryGetProperty("demoDashboardUrl", out var dash))
+                {
+                    if (Uri.TryCreate(dash.GetString(), UriKind.Absolute, out var du)
+                        && (du.Scheme == "http" || du.Scheme == "https")
+                        && (du.IsLoopback || LabAllowlist.IsLabAddress(du.Host)))
+                    {
+                        cfg.DemoDashboardUrl = du;
+                    }
+                    else
+                    {
+                        cfg.Error = "demoDashboardUrl must be http(s) on loopback or a lab IPv4";
+                    }
                 }
                 if (root.TryGetProperty("wslDistro", out var distro) && distro.GetString() is { } d && DistroName.IsMatch(d))
                 {

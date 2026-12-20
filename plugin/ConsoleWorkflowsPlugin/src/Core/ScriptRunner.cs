@@ -32,6 +32,16 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
         private static readonly Regex ScriptName = new(@"^[A-Za-z0-9_-]{1,60}\.(ps1|sh)$");
         private static readonly Regex SafeArg = new(@"^[A-Za-z0-9_.:/=@+-]{0,200}$");
         private static readonly Regex Sha256 = new(@"^[0-9a-f]{64}$");
+        private static readonly Regex Ipv4 = new(@"^(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}$");
+
+        // Parameter types a manifest entry may declare, each with the only shape its value may take.
+        // repo: an id from the repo list. lab-target: an IPv4 literal from the lab allowlist.
+        private static Boolean ParamShapeOk(String type, String value) => type switch
+        {
+            "repo" => ActionId.IsMatch(value),
+            "lab-target" => Ipv4.IsMatch(value) && LabAllowlist.IsLabAddress(value),   // private lab ranges only, whatever the caller says
+            _ => false,
+        };
 
         private readonly ConcurrentDictionary<String, Boolean> _running = new();
         private readonly Func<LocalConfig> _config;
@@ -104,7 +114,7 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
             if (a.Runner != "powershell" && a.Runner != "wsl-bash") return "unknown runner";
             if (a.Sha256 == null || !Sha256.IsMatch(a.Sha256)) return "missing or malformed sha256";
             if (a.Args.Any(x => x == null || !SafeArg.IsMatch(x))) return "unsafe argument";
-            if (a.Param != null && a.Param != "repo") return "unknown param type";
+            if (a.Param != null && a.Param != "repo" && a.Param != "lab-target") return "unknown param type";
             return null;
         }
 
@@ -122,7 +132,7 @@ namespace Loupedeck.ConsoleWorkflowsPlugin
 
             // A parameter is accepted only where the manifest declares one, and only a known value.
             if ((action.Param == null) != (param == null)
-                || (param != null && (!ActionId.IsMatch(param) || paramAllowed == null || !paramAllowed(param))))
+                || (param != null && (!ParamShapeOk(action.Param, param) || paramAllowed == null || !paramAllowed(param))))
             {
                 AuditLog.Write(auditName, "refused", detail: "parameter not allowed");
                 return new RunResult(false, null, "not allowed");

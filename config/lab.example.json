@@ -1,0 +1,7 @@
+{
+  "targets": [
+    { "id": "lab-ssh", "host": "10.20.0.5" },
+    { "id": "lab-web", "host": "10.20.0.6" }
+  ],
+  "scenarioTarget": "lab-ssh"
+}
